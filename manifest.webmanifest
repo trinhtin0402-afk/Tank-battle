@@ -1,0 +1,10 @@
+{
+  "name": "Tank Battle",
+  "short_name": "Tank Battle",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101b16",
+  "theme_color": "#17251c",
+  "description": "Game xe tăng mini",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}

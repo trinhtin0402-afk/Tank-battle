@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17251c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Tank Battle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b16;color:#f8fafc;font-family:system-ui,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,460px);padding:14px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;font-weight:800;font-size:14px}
+.arena{position:relative;border:2px solid #64748b;border-radius:14px;overflow:hidden;background:#263b32}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.overlay{position:absolute;inset:0;background:#000b;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:12px}
+.overlay.hidden{display:none}.overlay h1{font-size:28px;margin:0}.overlay p{margin:0}
+button{border:1px solid #64748b;border-radius:12px;padding:13px;background:#334155;color:white;font-weight:800;font-size:16px;touch-action:manipulation}
+button:active{background:#0f766e;transform:scale(.97)}.primary{background:#15803d}.fire{background:#b91c1c;border-color:#ef4444}
+.controls{display:flex;gap:12px;align-items:center;justify-content:center}.pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px}.pad button{padding:12px 4px}.fire{flex:1;max-width:115px;min-height:140px}
+.actions{display:flex;gap:8px}.actions button{flex:1}.hint,.status{text-align:center;font-size:12px;color:#cbd5e1}.status{font-size:14px;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<header><span>❤️ Mạng: <b id="hp">3</b></span><span>⭐ Điểm: <b id="score">0</b></span><span>🚩 Địch: <b id="left">5</b></span></header>
+<div class="arena">
+<canvas id="game" width="360" height="480"></canvas>
+<div class="overlay" id="overlay"><div style="font-size:42px">🪖</div><h1 id="headline">TANK BATTLE</h1><p id="message">Tiêu diệt 5 xe tăng địch để chiến thắng!</p><button class="primary" id="start">▶ BẮT ĐẦU</button></div>
+</div>
+<div class="hint">Dùng nút điều khiển hoặc phím WASD / mũi tên · Space để bắn</div>
+<div class="controls">
+<div class="pad">
+<span></span><button data-dir="up">▲</button><span></span>
+<button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+</div>
+<button class="fire" id="fire">🔥<br>BẮN</button>
+</div>
+<div class="actions"><button id="pause">⏸ Tạm dừng</button><button id="restart">↻ Chơi lại</button></div>
+<div class="status" id="status">Sẵn sàng xuất kích!</div>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d'),W=360,H=480;
+let player,enemies,bullets,ebullets,keys={},score=0,hp=3,active=false,paused=false,raf=0,last=0,spawn=0;
+function tank(x,y,dir,color){return{x,y,dir,color,cool:0}}
+function hud(){$('hp').textContent=hp;$('score').textContent=score;$('left').textContent=enemies.length}
+function drawTank(t){ctx.save();ctx.translate(t.x,t.y);ctx.rotate(t.dir*Math.PI/2);ctx.fillStyle='#17251c';ctx.fillRect(-13,-15,26,30);ctx.fillStyle=t.color;ctx.fillRect(-9,-13,18,26);ctx.fillStyle='#182b21';ctx.fillRect(-3,-23,6,17);ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.fill();ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#344e3d';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#58715b';ctx.lineWidth=1;for(let x=0;x<W;x+=30)for(let y=0;y<H;y+=30)ctx.strokeRect(x,y,30,30);ctx.fillStyle='#78836b';[[25,160],[270,160],[110,270],[230,340],[30,330]].forEach(([x,y])=>ctx.fillRect(x,y,48,25));enemies.forEach(drawTank);drawTank(player);[...bullets,...ebullets].forEach(b=>{ctx.fillStyle=b.enemy?'#ffb15b':'#ffe66d';ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill()})}
+function shoot(t,enemy=false){if(t.cool>0)return;t.cool=enemy?85:18;let d=t.dir*Math.PI/2;(enemy?ebullets:bullets).push({x:t.x+Math.sin(d)*24,y:t.y-Math.cos(d)*24,vx:Math.sin(d)*5,vy:-Math.cos(d)*5,enemy})}
+function overlay(title,msg,button){$('headline').textContent=title;$('message').textContent=msg;$('start').textContent=button;$('overlay').classList.remove('hidden')}
+function reset(){cancelAnimationFrame(raf);score=0;hp=3;player=tank(180,410,0,'#36c86b');enemies=[];bullets=[];ebullets=[];spawn=0;last=0;active=false;paused=false;for(let i=0;i<5;i++)enemies.push(tank(55+i*63,55+(i%2)*50,2,'#e34b4b'));hud();draw();overlay('TANK BATTLE','Tiêu diệt 5 xe tăng địch để chiến thắng!','▶ BẮT ĐẦU');$('status').textContent='Sẵn sàng xuất kích!';$('pause').textContent='⏸ Tạm dừng'}
+function end(win){active=false;overlay(win?'CHIẾN THẮNG!':'GAME OVER',win?'Bạn đã tiêu diệt toàn bộ xe tăng địch!':'Xe tăng của bạn đã bị phá hủy. Hãy thử lại!','↻ CHƠI LẠI');$('status').textContent=win?'Xuất sắc, chiến binh!':'Thất bại! Cố gắng lần nữa!'}
+function hit(a,b){return Math.abs(a.x-b.x)<19&&Math.abs(a.y-b.y)<19}
+function loop(time){if(!active||paused)return;const dt=Math.min(32,time-last||16);last=time;const speed=2.4*dt/16;let dx=0,dy=0;if(keys.up||keys.w)dy=-1;if(keys.down||keys.s)dy=1;if(keys.left||keys.a)dx=-1;if(keys.right||keys.d)dx=1;if(dx||dy){player.dir=dx?(dx<0?3:1):(dy<0?0:2);let m=Math.hypot(dx,dy);player.x=Math.max(15,Math.min(345,player.x+dx/m*speed));player.y=Math.max(25,Math.min(455,player.y+dy/m*speed))}if(keys.fire)shoot(player);player.cool=Math.max(0,player.cool-1);spawn++;enemies.forEach(e=>{e.cool=Math.max(0,e.cool-1);if(spawn%3===0){let d=Math.atan2(player.x-e.x,e.y-player.y);e.dir=Math.round(d/(Math.PI/2)+4)%4}if(spawn%2===0){let d=e.dir;e.x=Math.max(18,Math.min(342,e.x+Math.sin(d*Math.PI/2)*.65));e.y=Math.max(25,Math.min(240,e.y-Math.cos(d*Math.PI/2)*.65))}if(Math.random()<.018)shoot(e,true)});bullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy});ebullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy});for(let i=bullets.length-1;i>=0;i--){let b=bullets[i],j=enemies.findIndex(e=>hit(b,e));if(j>=0){enemies.splice(j,1);bullets.splice(i,1);score+=100;hud()}else if(b.y<0||b.y>H||b.x<0||b.x>W)bullets.splice(i,1)}for(let i=ebullets.length-1;i>=0;i--){let b=ebullets[i];if(hit(b,player)){ebullets.splice(i,1);hp--;hud();if(hp<=0){draw();end(false);return}}else if(b.y>H||b.y<0||b.x<0||b.x>W)ebullets.splice(i,1)}draw();if(!enemies.length){end(true);return}raf=requestAnimationFrame(loop)}
+function start(){reset();$('overlay').classList.add('hidden');active=true;last=performance.now();raf=requestAnimationFrame(loop)}
+$('start').addEventListener('click',start);$('restart').addEventListener('click',start);
+$('pause').addEventListener('click',()=>{if(!active)return;paused=!paused;$('pause').textContent=paused?'▶ Tiếp tục':'⏸ Tạm dừng';if(!paused){last=performance.now();raf=requestAnimationFrame(loop)}});
+document.querySelectorAll('[data-dir]').forEach(b=>{let k=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();keys.fire=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>$('fire').addEventListener(ev,()=>keys.fire=false));
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[{arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',' ':'fire'}[k]||k]=true});
+window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();keys[{arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',' ':'fire'}[k]||k]=false});
+reset();
+})();
+</script>
+<script>
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));
+</script>
+</body></html>
